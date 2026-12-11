@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toplu işçi maliyeti</title>
+<meta name="claude:search" content="Excel dosyasıyla çok sayıda çalışanın 2026 Türkiye mevzuatına göre işveren maliyetini toplu hesaplayan araç. Dosya yüklenir; her çalışan için aylık ve yıllık maliyet, ILO saatlik maliyet, net maaş, kıdem, ihbar, izin ve ikale yükü tabloda gösterilir ve Excel olarak indirilir. Koyu lacivert zeminde kalem kalem yatay çubuk grafik ve geniş sonuç tablosu. Bordro maliyet hesaplayıcı, personel bütçesi, ekip maliyet tablosu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: sakin, kesin, bordro masası titizliği
+   IDEA bir atlas levhası gibi: aynı eksende üst üste dizilmiş üç şerit (yükleme, maliyet çubukları, tablo)
+   PICTURE her çalışanın yıllık maliyeti kalem kalem yığılmış yatay çubuk; en pahalı en üstte
+   COLOUR derin deniz #0a2540 zemin (iki temada), gök #8fd3ff, beyaz, sinyal pembe #ff5c8a kıdem/fesih için
+   TYPE Hanken Grotesk 300 büyük rakamlar + Hanken Grotesk metin
+   LAYOUT dizüstü: üstte başlık+yükleme, altında rakam satırı ve çubuklar, sonra tablo; telefonda başlık, çubuklar, kontroller alt alta */
+:root{color-scheme:dark;--bg:#0a2540;--bg2:#0f2f52;--bg3:#143a63;--line:#24496f;--ink:#f4f8fc;--mute:#a9c1d8;--sky:#8fd3ff;--sea:#4f9fd1;--pale:#dce9f5;--pink:#ff5c8a;--grey:#7a8fa6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(22px,3vw,40px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:600;font-size:clamp(32px,4.4vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+h2{font-weight:600;font-size:20px;margin:0 0 4px;letter-spacing:-.01em}
+p{margin:0}
+.sub{color:var(--mute);max-width:60ch}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:end}
+.drop{border:1.5px dashed var(--sea);border-radius:10px;padding:18px;display:grid;gap:12px;background:var(--bg2);transition:border-color .15s,background .15s}
+.drop.on{border-color:var(--sky);background:var(--bg3)}
+.drop b{font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg3);color:var(--ink);cursor:pointer}
+button:hover,.btn:hover{border-color:var(--sky)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,.btn:focus-within{outline:2px solid var(--sky);outline-offset:2px}
+.pri{background:var(--sky);color:#06203a;border-color:var(--sky);font-weight:600}
+.btn{display:inline-flex;align-items:center;position:relative}
+.btn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.src{font-size:14px;color:var(--mute)}
+.msg{font-size:14px;color:var(--pink)}
+.msg:empty{display:none}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:26px}
+.fg{background:var(--bg);padding:14px 16px}
+.fg span{display:block;font-size:13px;color:var(--mute)}
+.fg b{display:block;font-weight:300;font-size:clamp(24px,2.6vw,32px);line-height:1.15;white-space:nowrap;letter-spacing:-.02em}
+.fg.k b{color:var(--pink)}
+.chart{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin:8px 0 16px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.bars{display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:minmax(8em,13em) minmax(0,1fr) max-content;gap:12px;align-items:center;cursor:pointer;padding:2px 0;border-radius:6px}
+.bar:hover .nm b,.bar.sel .nm b{color:var(--sky)}
+.nm b{display:block;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm span{display:block;font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk{display:flex;height:22px}
+.trk s{display:block;height:100%;text-decoration:none}
+.val{font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right;min-width:7.5em}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mute);font-size:13px;background:var(--bg2);vertical-align:bottom;white-space:normal;min-width:7em}
+td{font-variant-numeric:tabular-nums}
+th:nth-child(-n+5),td:nth-child(-n+5){text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover,tbody tr.sel{background:var(--bg3)}
+tfoot td{font-weight:600;background:var(--bg2)}
+td.k{color:var(--pink)}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:14px}
+.dep th,.dep td{text-align:right}.dep th:first-child,.dep td:first-child{text-align:left}
+.dep td.t{font-weight:600;color:var(--sky)}
+h3.alt{font-size:15px;font-weight:600;margin:20px 0 8px;color:var(--pale)}
+.dep td:first-child{font-weight:600}
+.pay{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.pay i{display:block;height:10px;border-radius:2px;background:var(--sky);min-width:2px}
+.pay span{min-width:3.6em}
+.det{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:18px;margin-top:18px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px}
+.det dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:4px 12px;font-size:14px}
+.det dt{color:var(--mute)}
+.det dd{margin:0;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.det h3{font-size:15px;margin:0 0 8px;font-weight:600}
+details{border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+summary{cursor:pointer;padding:14px 18px;font-weight:600;min-height:44px}
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(14em,1fr));gap:12px 18px;padding:4px 18px 18px}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+input[type=number],select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px;width:100%}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.warn{font-size:14px;color:var(--mute);margin-top:10px}
+.warn b{color:var(--pink);font-weight:600}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) max-content}.bar .trk{grid-column:1/-1;grid-row:2}}
+@media(prefers-reduced-motion:reduce){.drop{transition:none}}
+</style>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<div class="top">
+<div>
+<h1>Toplu işçi maliyeti</h1>
+<p class="sub">Çalışan listesini Excel olarak yükleyin; her kişi için 2026 mevzuatına göre işveren maliyeti, ILO saatlik maliyet, net maaş ve fesih yükü hesaplanır.</p>
+</div>
+<div class="drop" id="drop">
+<p><b>Excel veya CSV dosyasını buraya bırakın</b> ya da seçin. Başlık satırında en az <b>Ad Soyad</b> ve <b>Aylık brüt</b> olmalı.</p>
+<div class="row">
+<label class="btn pri" for="file">Dosya seç<input type="file" id="file" accept=".xlsx,.xls,.csv,.ods"></label>
+<button id="tpl" hidden>Boş şablon indir</button>
+<button id="demo">Örnek veriye dön</button>
+</div>
+<p class="src" id="src">Örnek veri gösteriliyor (6 kurgusal çalışan).</p>
+<p class="msg" id="msg"></p>
+</div>
+</div>
+<div class="figs" id="figs"></div>
+<p class="warn" id="warn"></p>
+</div>
+</section>
+
+<section class="band chart">
+<div class="wrap">
+<h2 id="ch">Yıllık işgücü maliyeti, kalem kalem</h2>
+<div class="legend"><span><i style="background:var(--pale)"></i>Brüt maaş</span><span><i style="background:var(--sky)"></i>İşveren SGK + işsizlik</span><span><i style="background:var(--sea)"></i>Yemek, yol, ÖSS, BES</span><span><i style="background:var(--pink)"></i>Kıdem karşılığı</span><span><i style="background:var(--grey)"></i>Eğitim, İSG, diğer</span></div>
+<div class="bars" id="bars"></div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<div class="hd"><div><h2 id="dh">Departman bazında sonuçlar</h2><p class="src">En yüksek maliyetli departmandan en düşüğe sıralı. Tutarlar TL.</p></div></div>
+<h3 class="alt">Aylık</h3>
+<div class="scroll"><table id="depA" class="dep"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+<h3 class="alt">Yıllık</h3>
+<div class="scroll"><table id="depY" class="dep"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+</div>
+</section>
+
+<section class="band" style="padding-top:0">
+<div class="wrap">
+<div class="hd"><div><h2 id="kh">Kademe bazında sonuçlar</h2><p class="src">Kademe sırasına göre (1. kademeden başlayarak). Kademe sütunu boş olan çalışanlarda Rol kullanılır. Tutarlar TL.</p></div></div>
+<h3 class="alt">Aylık</h3>
+<div class="scroll"><table id="kadA" class="dep"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+<h3 class="alt">Yıllık</h3>
+<div class="scroll"><table id="kadY" class="dep"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+</div>
+</section>
+
+<section class="band" style="padding-top:0">
+<div class="wrap">
+<div class="hd">
+<div><h2>Çalışan bazında sonuçlar</h2><p class="src">Satıra tıklayınca ayrıntı aşağıda açılır. Tutarlar TL.</p></div>
+<div class="row"><button id="copy">Tabloyu kopyala</button><button id="xls" class="pri" hidden>Sonuçları Excel olarak indir</button></div>
+</div>
+<div class="scroll"><table id="tbl"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+<div class="det" id="det"></div>
+
+<details id="par" style="margin-top:22px">
+<summary>2026 parametreleri ve ortak varsayımlar</summary>
+<div class="pg" id="pg"></div>
+<div class="row" style="padding:0 18px 18px"><button id="reset">Varsayılanlara dön</button><span class="src">Değişiklikler anında hesaba yansır ve bu tarayıcıda hatırlanır.</span></div>
+</details>
+<p class="note">Örnek çalışanların adları ve rakamları kurgusaldır. Hesap, <a href="Isci_Maliyeti_2026.xlsx" style="color:var(--sky)">Isci_Maliyeti_2026.xlsx</a> modelinin formüllerini izler; gelir vergisi kümülatif tarifeyle hesaplanır. Hukuki veya mali tavsiye değildir.</p>
+</div>
+</section>
+
+<script src="xlsx.full.min.js"></script>
+<script>
+{
+/*ENGINE*/
+const VARS={au:33030,tavanKat:9,kidemTavan:73729.87,yemekIst:300,yolIst:158,ossSgk:0.30,sgkIsci:0.14,issizIsci:0.01,sgkIsv:0.2175,issizIsv:0.02,indI:0.05,indH:0.02,dv:0.00759,d1:190000,d2:400000,d3:1500000,d4:5300000,r1:0.15,r2:0.20,r3:0.27,r4:0.35,r5:0.40,resmi:14,mazeret:0,gg:0.20,marj:0.25,marjTip:'satis',cikisAy:12};
+const gv=(x,P)=>{const d=[P.d1,P.d2,P.d3,P.d4],r=[P.r1,P.r2,P.r3,P.r4,P.r5];let t=0,p=0;for(let i=0;i<4;i++){t+=Math.max(0,Math.min(x,d[i])-p)*r[i];p=d[i]}return t+Math.max(0,x-p)*r[4]};
+const sektorAd=s=>{const n=String(s||'').toLocaleLowerCase('tr');return n.includes('imal')?'İmalat':(n.includes('teşviksiz')||n.includes('tesviksiz')||n==='yok')?'Teşviksiz':'Hizmet'};
+function hesapla(e,P){
+  const G=e.brut,H=e.kidem,K=e.haftaGun||5,J=e.haftaSaat||45,L=e.yemek,M=e.yol,N=e.oss,O=e.bes;
+  const sek=sektorAd(e.sektor),ind=sek==='İmalat'?P.indI:sek==='Hizmet'?P.indH:0;
+  const T=P.sgkIsv-ind+P.issizIsv,tavan=P.au*P.tavanKat,isci=P.sgkIsci+P.issizIsci;
+  const U=Math.min(Math.max(G,P.au),tavan),V=U*T;
+  const W=H<1?0:Math.max(H<5?14:H<15?20:26,(e.yas<=18||e.yas>=50)?20:0);
+  const X=52*K-W-P.resmi-P.mazeret,Y=X*J/K;
+  const Z=X*(L+M)+X*(Math.max(0,L-P.yemekIst)+Math.max(0,M-P.yolIst))*T;
+  const AA=12*(N+O+Math.max(0,N+O-P.au*P.ossSgk)*T);
+  const AB=G+X*(L+M)/12+N,AC=Math.min(AB,P.kidemTavan),R=e.diger;
+  const AD=12*(G+V)+Z+AA+AC+R;
+  const ilo=AD/Y,fiyat=P.marjTip==='satis'?ilo*(1+P.gg)/(1-P.marj):ilo*(1+P.gg)*(1+P.marj);
+  const gvmAy=G-U*isci,gvmYil=12*gvmAy,auGvm=P.au*(1-isci);
+  const gvYil=gv(gvmYil,P)-Math.min(gv(gvmYil,P),gv(12*auGvm,P));
+  const netYil=12*G-12*U*isci-gvYil-12*Math.max(0,G-P.au)*P.dv;
+  const ihH=H<0.5?2:H<1.5?4:H<3?6:8;
+  const kidem=H>=1?H*AC:0,ihbar=AB/30*ihH*7;
+  const kalan=e.kalanIzin==null?W:e.kalanIzin,iz=G/30*kalan,izSpek=Math.min(iz,Math.max(0,tavan-U));
+  const izinMal=iz+izSpek*T,ikale=e.ikale*G;
+  const c0=P.cikisAy*gvmAy,ihGv=gv(c0+ihbar,P)-gv(c0,P);
+  const izM=iz-izSpek*isci,c1=c0+ihbar,izGv=gv(c1+izM,P)-gv(c1,P),c2=c1+izM;
+  const ikTabi=Math.max(0,ikale-Math.max(0,H*P.kidemTavan-kidem)),ikGv=gv(c2+ikTabi,P)-gv(c2,P);
+  const net={kidem:kidem*(1-P.dv),ihbar:ihbar-ihGv-ihbar*P.dv,izin:iz-izSpek*isci-izGv-iz*P.dv,ikale:ikale-ikGv-ikale*P.dv};
+  return {sek,T,V,W,X,Y,AD,ay:AD/12,carpan:AD/(12*G),ilo,fiyat,netAy:netYil/12,ihH,kidem,ihbar,izinMal,ikale,
+    fesih:kidem+ihbar+izinMal+ikale,fesihNet:net.kidem+net.ihbar+net.izin+net.ikale,net,
+    par:{maas:12*G,prim:12*V,yan:Z+AA,kid:AC,dig:R}};
+}
+/*END*/
+const FIELDS=[
+ {k:'ad',h:'Ad Soyad',al:['ad soyad','adi soyadi','ad','adi','isim','personel','calisan','ad soyadi'],s:1},
+ {k:'gorev',h:'Görev',al:['gorev','unvan','pozisyon','gorevi'],s:1,d:''},
+ {k:'rol',h:'Rol',al:['rol','rolu'],s:1,d:''},
+ {k:'kademe',h:'Kademe',al:['kademe','kademesi','seviye','seviyesi','derece','grade','unvan kademesi'],s:1,d:''},
+ {k:'departman',h:'Departman',al:['departman','bolum','birim'],s:1,d:''},
+ {k:'sektor',h:'Sektör',al:['sektor','tesvik','sektor tesvik'],s:1,d:'Hizmet'},
+ {k:'brut',h:'Aylık brüt',al:['aylik brut','brut','brut ucret','brut maas','aylik brut ucret','maas']},
+ {k:'kidem',h:'Kıdem (yıl)',al:['kidem yil','kidem','hizmet yili','kidem suresi'],d:1},
+ {k:'yas',h:'Yaş',al:['yas'],d:35},
+ {k:'haftaSaat',h:'Haftalık saat',al:['haftalik saat','hafta saat','haftalik calisma saati','calisma saati'],d:45},
+ {k:'haftaGun',h:'Haftalık gün',al:['haftalik gun','hafta gun','haftalik is gunu'],d:5},
+ {k:'yemek',h:'Günlük yemek',al:['gunluk yemek','yemek','yemek yardimi'],d:0},
+ {k:'yol',h:'Günlük yol',al:['gunluk yol','yol','yol yardimi'],d:0},
+ {k:'oss',h:'Aylık ÖSS',al:['aylik oss','oss','ozel saglik','ozel saglik sigortasi'],d:0},
+ {k:'bes',h:'Aylık BES',al:['aylik bes','bes','isveren bes'],d:0},
+ {k:'kalanIzin',h:'Kalan izin (gün)',al:['kalan izin gun','kalan izin','kullanilmayan izin'],d:null},
+ {k:'ikale',h:'İkale (maaş katı)',al:['ikale maas kati','ikale','ikale kati'],d:0},
+ {k:'diger',h:'Diğer yıllık gider (eğitim/İSG/işe alım)',al:['diger yillik gider','diger gider','diger'],d:0},
+];
+const ORNEK=[
+ ['Ayşe Demir','Proje Uzmanı','Uzman','3. Kademe','Operasyon','Hizmet',100000,15,42,45,5,300,158,0,0,26,4,0],
+ ['Mehmet Kaya','Üretim Şefi','Yönetici','2. Kademe','Üretim','İmalat',85000,7,38,45,5,300,158,3000,2000,10,3,15000],
+ ['Zeynep Arslan','İK Uzmanı','Uzman','3. Kademe','İnsan Kaynakları','Hizmet',65000,3,29,40,5,300,158,2000,0,5,2,8000],
+ ['Can Yıldız','Yazılım Geliştirici','Uzman','3. Kademe','Bilgi Teknolojileri','Hizmet',140000,2,31,40,5,300,0,4000,3000,8,4,20000],
+ ['Elif Şahin','Makine Operatörü','Personel','4. Kademe','Üretim','İmalat',33030,1.5,24,45,6,300,158,0,0,14,2,5000],
+ ['Murat Öztürk','Genel Müdür','Üst Yönetim','1. Kademe','Yönetim','Hizmet',400000,20,52,45,5,300,0,8000,5000,26,6,50000],
+].map(a=>Object.fromEntries(FIELDS.map((f,i)=>[f.k,a[i]])));
+const PDEF=[
+ ['au','Brüt asgari ücret (TL/ay)'],['tavanKat','SGK tavanı (asgari ücretin katı)'],['kidemTavan','Kıdem tazminatı tavanı (TL)'],
+ ['yemekIst','Günlük yemek istisnası (TL)'],['yolIst','Günlük yol kartı istisnası (TL)'],['ossSgk','ÖSS+BES SGK istisnası (asgari ücretin oranı)'],
+ ['sgkIsci','SGK işçi payı'],['issizIsci','İşsizlik işçi payı'],['sgkIsv','SGK işveren payı (indirimsiz)'],['issizIsv','İşsizlik işveren payı'],
+ ['indI','Hazine indirimi – imalat'],['indH','Hazine indirimi – hizmet'],['dv','Damga vergisi oranı'],
+ ['d1','GV 1. dilim üst sınırı'],['d2','GV 2. dilim üst sınırı'],['d3','GV 3. dilim üst sınırı'],['d4','GV 4. dilim üst sınırı'],
+ ['r1','GV oranı 1'],['r2','GV oranı 2'],['r3','GV oranı 3'],['r4','GV oranı 4'],['r5','GV oranı 5'],
+ ['resmi','Hafta içi resmi tatil (gün/yıl)'],['mazeret','Hastalık/mazeret (gün/yıl)'],['cikisAy','Çıkış ayı (1–12)'],
+ ['gg','Genel gider oranı'],['marj','Hedef kâr oranı'],['marjTip','Kâr yöntemi']];
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
+let P=Object.assign({},VARS,LS.get('tim.p.v1')||{});
+let state={rows:ORNEK,kaynak:null,uyari:[]};
+const saved=LS.get('tim.rows.v1');if(saved&&Array.isArray(saved.rows)&&saved.rows.length)state=saved;
+let sel=0,dl=null;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f0=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:0}),f2=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const tl=v=>isFinite(v)?f0.format(v):'–',tl2=v=>isFinite(v)?f2.format(v):'–',mn=v=>!isFinite(v)?'–':v>=1e6?f2.format(v/1e6)+' mn':f0.format(v);
+const norm=s=>String(s??'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const sayi=v=>{if(typeof v==='number')return v;let s=String(v??'').replace(/\s|tl|₺/gi,'');if(!s)return NaN;if(s.includes(',')&&s.includes('.'))s=s.replace(/\./g,'').replace(',','.');else if(s.includes(','))s=s.replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return Number(s)};
+function eslestir(row){const h=row.map(norm),m={},used=new Set();
+  for(const f of FIELDS){let i=h.findIndex((x,j)=>!used.has(j)&&f.al.includes(x));
+    if(i<0)i=h.findIndex((x,j)=>!used.has(j)&&f.al.some(a=>a.length>=4&&x.startsWith(a)));
+    if(i>=0){m[f.k]=i;used.add(i)}}return m}
+function oku(wb,ad){
+  const names=[...wb.SheetNames].sort((a,b)=>(b==='Personel_Tablosu')-(a==='Personel_Tablosu'));
+  for(const n of names){const aoa=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});
+    for(let r=0;r<Math.min(25,aoa.length);r++){const m=eslestir(aoa[r]);if(m.ad==null||m.brut==null)continue;
+      const rows=[],uy=[];
+      for(let i=r+1;i<aoa.length;i++){const a=aoa[i],nm=String(a[m.ad]??'').trim(),br=sayi(a[m.brut]);
+        if(!nm&&!isFinite(br))continue;if(/toplam/i.test(nm))continue;if(!isFinite(br)&&nm.length>50)continue;
+        if(!nm){uy.push(`satır ${i+1}: ad boş`);continue}
+        if(!(br>0)){uy.push(`satır ${i+1} (${nm}): brüt ücret okunamadı`);continue}
+        const e={};for(const f of FIELDS){const v=m[f.k]==null?'':a[m[f.k]];
+          if(f.s)e[f.k]=String(v??'').trim()||(f.d??'');else{const x=sayi(v);e[f.k]=isFinite(x)?x:f.d}}
+        rows.push(e)}
+      const eksik=FIELDS.filter(f=>m[f.k]==null).map(f=>f.h);
+      if(eksik.length)uy.unshift(`bulunamayan sütunlar varsayılanla dolduruldu: ${eksik.join(', ')}`);
+      if(!rows.length)throw new Error('Başlık bulundu ama okunabilen çalışan satırı yok.');
+      return {rows,kaynak:`${ad} · ${n} sayfası · ${rows.length} çalışan`,uyari:uy}}}
+  throw new Error('“Ad Soyad” ve “Aylık brüt” sütunlarını içeren başlık satırı bulunamadı.');
+}
+const COLS=[
+ ['Ad Soyad',(e)=>esc(e.ad)],['Görev',(e)=>esc(e.gorev)],['Departman',(e)=>esc(e.departman)],['Kademe',(e)=>esc(kademeAd(e))],['Sektör',(e,r)=>esc(r.sek)],
+ ['Aylık brüt',(e)=>tl(e.brut),e=>e.brut],['Kıdem (yıl)',(e)=>f2.format(e.kidem).replace(/,00$/,'')],
+ ['Aylık işveren primi',(e,r)=>tl(r.V),(e,r)=>r.V],['Aylık maliyet',(e,r)=>tl(r.ay),(e,r)=>r.ay],['Yıllık maliyet',(e,r)=>tl(r.AD),(e,r)=>r.AD],
+ ['Çarpan',(e,r)=>f2.format(r.carpan)+'x'],['ILO saatlik',(e,r)=>tl2(r.ilo)],['Adam/saat fiyatı',(e,r)=>tl2(r.fiyat)],
+ ['Aylık ort. net maaş',(e,r)=>tl(r.netAy),(e,r)=>r.netAy],['Kıdem tazm.',(e,r)=>tl(r.kidem),(e,r)=>r.kidem],
+ ['İhbar tazm.',(e,r)=>tl(r.ihbar),(e,r)=>r.ihbar],['İzin ücreti',(e,r)=>tl(r.izinMal),(e,r)=>r.izinMal],['İkale',(e,r)=>tl(r.ikale),(e,r)=>r.ikale],
+ ['Fesih maliyeti',(e,r)=>tl(r.fesih),(e,r)=>r.fesih,'k'],['Fesih neti (çalışana)',(e,r)=>tl(r.fesihNet),(e,r)=>r.fesihNet]];
+const kademeAd=e=>String(e.kademe||'').trim()||String(e.rol||'').trim()||'(Belirtilmemiş)';
+const depAd=e=>String(e.departman||'').trim()||'(Belirtilmemiş)';
+function grupla(R,anahtar){const m=new Map();
+  state.rows.forEach((e,i)=>{const ad=anahtar?anahtar(e):'Toplam',k=ad.toLocaleLowerCase('tr'),r=R[i];
+    const g=m.get(k)||{ad,n:0,AD:0,Y:0,brut:0,fesih:0,net:0,par:{maas:0,prim:0,yan:0,kid:0,dig:0},kisiler:[]};
+    g.n++;g.AD+=r.AD;g.Y+=r.Y;g.brut+=e.brut;g.fesih+=r.fesih;g.net+=r.netAy*12;for(const p in g.par)g.par[p]+=r.par[p];g.kisiler.push([e.ad,r.AD]);m.set(k,g)});
+  return [...m.values()]}
+const BELIRSIZ='(Belirtilmemiş)';
+const depGrup=R=>grupla(R,depAd).sort((a,b)=>b.AD-a.AD);
+const kadGrup=R=>grupla(R,kademeAd).sort((a,b)=>(a.ad===BELIRSIZ)-(b.ad===BELIRSIZ)||a.ad.localeCompare(b.ad,'tr',{numeric:true,sensitivity:'base'}));
+// [başlık, değer(g,t,d), biçim]; d=12 aylık, d=1 yıllık
+const GKOL=d=>[['Çalışan',g=>g.n,'n'],['Brüt maaş',g=>g.par.maas/d,'tl'],['İşveren SGK + işsizlik',g=>g.par.prim/d,'tl'],['Yemek, yol, ÖSS, BES',g=>g.par.yan/d,'tl'],
+  ['Kıdem karşılığı',g=>g.par.kid/d,'tl'],['Eğitim, İSG, diğer',g=>g.par.dig/d,'tl'],[d===12?'Toplam aylık maliyet':'Toplam yıllık maliyet',g=>g.AD/d,'t'],['Pay',(g,t)=>g.AD/t*100,'pay'],
+  [d===12?'Kişi başı aylık':'Kişi başı yıllık',g=>g.AD/d/g.n,'tl'],[d===12?'Çalışana net (aylık ort.)':'Çalışana net (yıllık)',g=>g.net/d,'tl'],['Maliyet çarpanı',g=>g.AD/(12*g.brut),'x'],
+  ...(d===1?[['ILO saatlik',g=>g.AD/g.Y,'tl2'],['Fesih yükü (tek sefer)',g=>g.fesih,'tl']]:[])];
+const bic=(v,b)=>b==='n'?v:b==='x'?f2.format(v)+'x':b==='tl2'?tl2(v):b==='pay'?`<div class="pay"><i style="width:${(v/100*8).toFixed(2)}em"></i><span>%${f2.format(v)}</span></div>`:tl(v);
+function grupTablo(id,G,d,baslik,R){const K=GKOL(d),t=G.reduce((a,g)=>a+g.AD,0)||1,T=grupla(R,null)[0];
+  $(id+' thead').innerHTML='<tr><th>'+baslik+'</th>'+K.map(c=>`<th>${c[0]}</th>`).join('')+'</tr>';
+  $(id+' tbody').innerHTML=G.map(g=>`<tr><td>${esc(g.ad)}</td>`+K.map(c=>`<td${c[2]==='t'?' class="t"':''}>${bic(c[1](g,t),c[2])}</td>`).join('')+'</tr>').join('');
+  $(id+' tfoot').innerHTML=T?'<tr><td>Toplam</td>'+K.map(c=>`<td>${c[2]==='pay'?'%100':bic(c[1](T,t),c[2])}</td>`).join('')+'</tr>':''}
+function grupRender(R){const D=depGrup(R),Kd=kadGrup(R);
+  $('#dh').textContent=`Departman bazında sonuçlar: ${D.length} departman`;$('#kh').textContent=`Kademe bazında sonuçlar: ${Kd.length} kademe`;
+  grupTablo('#depA',D,12,'Departman',R);grupTablo('#depY',D,1,'Departman',R);grupTablo('#kadA',Kd,12,'Kademe',R);grupTablo('#kadY',Kd,1,'Kademe',R)}
+function grupSayfa(G,d,baslik,R){const K=GKOL(d),t=G.reduce((a,g)=>a+g.AD,0)||1,rd=v=>Math.round(v*100)/100,T=grupla(R,null)[0];
+  return [['Sıra',baslik,...K.map(c=>c[0]+(c[2]==='pay'?' (%)':'')),'Çalışanlar'],
+    ...G.map((g,i)=>[i+1,g.ad,...K.map(c=>rd(c[1](g,t))),[...g.kisiler].sort((a,b)=>b[1]-a[1]).map(k=>k[0]).join(', ')]),
+    ...(T?[['','Toplam',...K.map(c=>rd(c[1](T,t))),'']]:[])]}
+function render(){
+  const R=state.rows.map(e=>hesapla(e,P));
+  if(sel>=R.length)sel=0;
+  const sum=k=>R.reduce((a,r)=>a+r[k],0),brut=state.rows.reduce((a,e)=>a+e.brut,0),saat=sum('Y');
+  $('#figs').innerHTML=[['Çalışan',R.length],['Yıllık toplam maliyet',mn(sum('AD'))],['Aylık ortalama',mn(sum('AD')/12)],
+    ['Maliyet çarpanı',f2.format(sum('AD')/(12*brut))+'x'],['Ort. ILO saatlik',tl(sum('AD')/saat)],['Toplam fesih yükü',mn(sum('fesih')),'k']]
+    .map(([a,b,c])=>`<div class="fg ${c||''}"><span>${a}</span><b>${b}</b></div>`).join('');
+  $('#src').textContent=state.kaynak?`Yüklenen: ${state.kaynak}`:'Örnek veri gösteriliyor (6 kurgusal çalışan).';
+  $('#warn').innerHTML=state.uyari.length?'<b>Uyarı:</b> '+state.uyari.slice(0,6).map(esc).join(' · ')+(state.uyari.length>6?` · +${state.uyari.length-6} uyarı`:''):'';
+  const top=R.reduce((a,r)=>Math.max(a,r.AD),0),ord=R.map((r,i)=>i).sort((a,b)=>R[b].AD-R[a].AD);
+  const tot=sum('AD');$('#ch').textContent=`Yıllık işgücü maliyeti, kalem kalem: ${R.length} kişi, toplam ${mn(tot)} TL`;
+  const seg=[['maas','var(--pale)','Brüt maaş'],['prim','var(--sky)','İşveren primi'],['yan','var(--sea)','Yan haklar'],['kid','var(--pink)','Kıdem karşılığı'],['dig','var(--grey)','Diğer']];
+  $('#bars').innerHTML=ord.map(i=>{const e=state.rows[i],r=R[i];
+    return `<div class="bar${i===sel?' sel':''}" data-i="${i}"><div class="nm"><b>${esc(e.ad)}</b><span>${esc([e.gorev,e.departman].filter(Boolean).join(' · '))}</span></div><div class="trk">${seg.map(([k,c,l])=>`<s style="width:${(r.par[k]/top*100).toFixed(3)}%;background:${c}" title="${l}: ${tl(r.par[k])} TL"></s>`).join('')}</div><div class="val">${tl(r.AD)}</div></div>`}).join('');
+  $('#tbl thead').innerHTML='<tr>'+COLS.map(c=>`<th>${c[0]}</th>`).join('')+'</tr>';
+  $('#tbl tbody').innerHTML=state.rows.map((e,i)=>`<tr data-i="${i}"${i===sel?' class="sel"':''}>`+COLS.map(c=>`<td${c[3]?` class="${c[3]}"`:''}>${c[1](e,R[i])}</td>`).join('')+'</tr>').join('');
+  $('#tbl tfoot').innerHTML='<tr>'+COLS.map((c,j)=>`<td${c[3]?` class="${c[3]}"`:''}>${j===0?'Toplam':c[2]?tl(state.rows.reduce((a,e,i)=>a+c[2](e,R[i]),0)):''}</td>`).join('')+'</tr>';
+  grupRender(R);
+  detay(state.rows[sel],R[sel]);
+}
+function detay(e,r){if(!e){$('#det').innerHTML='';return}
+  const dl_=a=>'<dl>'+a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')+'</dl>';
+  $('#det').innerHTML=`<div><h3>${esc(e.ad)}</h3>${dl_([['Görev / rol',esc([e.gorev,e.rol].filter(Boolean).join(' / '))||'–'],['Sektör, prim oranı',`${r.sek}, %${f2.format(r.T*100)}`],['Yıllık izin hakkı',r.W+' gün'],['Fiili gün / saat',`${f0.format(r.X)} / ${f0.format(r.Y)}`],['İhbar süresi',r.ihH+' hafta']])}</div>
+  <div><h3>Yıllık maliyet</h3>${dl_([['Brüt maaş',tl(r.par.maas)],['İşveren SGK + işsizlik',tl(r.par.prim)],['Yemek, yol, ÖSS, BES',tl(r.par.yan)],['Kıdem karşılığı',tl(r.par.kid)],['Eğitim, İSG, diğer',tl(r.par.dig)],['Toplam',tl(r.AD)]])}</div>
+  <div><h3>Fesih (brüt → çalışana net)</h3>${dl_([['Kıdem',`${tl(r.kidem)} → ${tl(r.net.kidem)}`],['İhbar',`${tl(r.ihbar)} → ${tl(r.net.ihbar)}`],['İzin (maliyet → net)',`${tl(r.izinMal)} → ${tl(r.net.izin)}`],['İkale',`${tl(r.ikale)} → ${tl(r.net.ikale)}`],['Toplam',`${tl(r.fesih)} → ${tl(r.fesihNet)}`]])}</div>`;
+}
+function pform(){$('#pg').innerHTML=PDEF.map(([k,l])=>k==='marjTip'?`<label>${l}<select id="p_${k}"><option value="satis">Satış fiyatı üzerinden (marj)</option><option value="maliyet">Maliyet üzerine (markup)</option></select></label>`:`<label>${l}<input type="number" step="any" id="p_${k}" value="${P[k]}"></label>`).join('');$('#p_marjTip').value=P.marjTip}
+function sakla(){LS.set('tim.rows.v1',state)}
+async function dosya(f){$('#msg').textContent='';
+  if(typeof XLSX==='undefined'){$('#msg').textContent='Excel okuyucu yüklenemedi; sayfayı yenileyip tekrar deneyin.';return}
+  try{const buf=await f.arrayBuffer();const wb=XLSX.read(buf,{type:'array'});state=oku(wb,f.name);sel=0;sakla();render()}
+  catch(err){$('#msg').textContent='Dosya okunamadı: '+(err.message||err)}}
+const kaydet=async(ad,wb)=>{const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  if(!dl){const u=URL.createObjectURL(new Blob([out],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=u;a.download=ad;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return}
+  try{await dl.save({filename:ad,data:new Uint8Array(out)});$('#msg').textContent=''}catch(err){$('#msg').textContent=err&&err.code==='declined'?'':'İndirme yapılamadı ('+(err&&err.code||'hata')+').'}};
+function disari(){const R=state.rows.map(e=>hesapla(e,P));
+  const head=[...FIELDS.map(f=>f.h),'Uygulanan sektör','İşveren prim oranı','Aylık işveren primi','Yıllık izin hakkı','Fiili gün','Fiili saat','Aylık ort. maliyet','Yıllık toplam maliyet','Maliyet çarpanı','ILO saatlik maliyet','Adam/saat fiyatı (KDV hariç)','Aylık ort. net maaş','İhbar (hafta)','Kıdem tazminatı','İhbar tazminatı','İzin ücreti maliyeti','İkale ek tazminatı','Toplam fesih maliyeti','Fesih neti (çalışana)'];
+  const rd=v=>Math.round(v*100)/100;
+  const body=state.rows.map((e,i)=>{const r=R[i];return [...FIELDS.map(f=>e[f.k]??''),r.sek,rd(r.T),rd(r.V),r.W,rd(r.X),rd(r.Y),rd(r.ay),rd(r.AD),rd(r.carpan),rd(r.ilo),rd(r.fiyat),rd(r.netAy),r.ihH,rd(r.kidem),rd(r.ihbar),rd(r.izinMal),rd(r.ikale),rd(r.fesih),rd(r.fesihNet)]});
+  return [head,...body]}
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-i]');if(t&&(t.closest('#bars')||t.closest('#tbl tbody'))){sel=+t.dataset.i;render()}});
+$('#file').addEventListener('change',ev=>{const f=ev.target.files[0];if(f)dosya(f);ev.target.value=''});
+const dz=$('#drop');
+['dragenter','dragover'].forEach(n=>dz.addEventListener(n,ev=>{ev.preventDefault();dz.classList.add('on')}));
+['dragleave','drop'].forEach(n=>dz.addEventListener(n,ev=>{ev.preventDefault();dz.classList.remove('on')}));
+dz.addEventListener('drop',ev=>{const f=ev.dataTransfer.files[0];if(f)dosya(f)});
+$('#demo').addEventListener('click',()=>{state={rows:ORNEK,kaynak:null,uyari:[]};sel=0;$('#msg').textContent='';sakla();render()});
+$('#pg').addEventListener('input',ev=>{const k=ev.target.id.slice(2);if(!(k in VARS))return;
+  P[k]=k==='marjTip'?ev.target.value:(isFinite(parseFloat(ev.target.value))?parseFloat(ev.target.value):VARS[k]);LS.set('tim.p.v1',P);render()});
+$('#reset').addEventListener('click',()=>{P=Object.assign({},VARS);LS.set('tim.p.v1',P);pform();render()});
+$('#copy').addEventListener('click',async()=>{const tsv=disari().map(r=>r.join('\t')).join('\n');
+  try{await navigator.clipboard.writeText(tsv);$('#copy').textContent='Kopyalandı'}catch(_){$('#copy').textContent='Kopyalanamadı'}setTimeout(()=>$('#copy').textContent='Tabloyu kopyala',1800)});
+$('#xls').addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(disari()),'Sonuclar');
+  {const R=state.rows.map(e=>hesapla(e,P)),D=depGrup(R),Kd=kadGrup(R),ek=(aoa,ad)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),ad);
+   ek(grupSayfa(D,12,'Departman',R),'Departman_Aylik');ek(grupSayfa(D,1,'Departman',R),'Departman_Yillik');
+   ek(grupSayfa(Kd,12,'Kademe',R),'Kademe_Aylik');ek(grupSayfa(Kd,1,'Kademe',R),'Kademe_Yillik')}
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Parametre','Değer'],...PDEF.map(([k,l])=>[l,P[k]])]),'Parametreler');kaydet('isci_maliyeti_sonuclari.xlsx',wb)});
+$('#tpl').addEventListener('click',()=>{const wb=XLSX.utils.book_new();
+  const aoa=[FIELDS.map(f=>f.h),...ORNEK.slice(0,3).map(e=>FIELDS.map(f=>e[f.k]))];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Personel');kaydet('isci_maliyeti_sablon.xlsx',wb)});
+pform();render();
+if(!(window.claude&&window.claude.use)){if(typeof XLSX!=='undefined'){$('#xls').hidden=false;$('#tpl').hidden=false}}
+else window.claude.use('downloads').then(d=>{if(d&&typeof XLSX!=='undefined'){dl=d;$('#xls').hidden=false;$('#tpl').hidden=false}}).catch(()=>{});
+}
+</script>
+</body>
+</html>
